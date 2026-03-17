@@ -7,8 +7,8 @@ import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.HolderSystem;
-import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
+import com.hypixel.hytale.server.core.universe.world.chunk.BlockComponentChunk;
 import com.hypixel.hytale.server.core.universe.world.chunk.WorldChunk;
 import com.hypixel.hytale.server.core.universe.world.meta.state.ItemContainerBlockState;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
@@ -44,17 +44,20 @@ public class WorkbenchTierChunkContainerScanSystem extends HolderSystem<ChunkSto
         if (chunk == null) {
             return;
         }
-        int minY = ChunkUtil.MIN_Y;
-        int maxY = minY + ChunkUtil.HEIGHT;
-        for (int x = 0; x < ChunkUtil.SIZE; x++) {
-            for (int z = 0; z < ChunkUtil.SIZE; z++) {
-                for (int y = minY; y < maxY; y++) {
-                    Object state = chunk.getState(x, y, z);
-                    if (state instanceof ItemContainerBlockState) {
-                        ItemContainer container = ((ItemContainerBlockState) state).getItemContainer();
-                        normalizer.normalizeContainer(container);
-                    }
-                }
+
+        // Instead of iterating every block position (65k+ getState calls),
+        // query the chunk's block entity holders directly — only blocks with
+        // actual state (containers, etc.) are stored here.
+        BlockComponentChunk blockComponent = chunk.getBlockComponentChunk();
+        if (blockComponent == null) {
+            return;
+        }
+
+        for (Holder<?> blockHolder : blockComponent.getEntityHolders()) {
+            Object state = blockHolder.getState();
+            if (state instanceof ItemContainerBlockState) {
+                ItemContainer container = ((ItemContainerBlockState) state).getItemContainer();
+                normalizer.normalizeContainer(container);
             }
         }
     }
